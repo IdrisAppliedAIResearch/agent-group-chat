@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.releases/
+
+# Settings of this machine. .env.example shows what goes in.
+.env
+.env.local
+*.local
+
+# Names, hosts and addresses that must never be committed (scripts/check-private.mjs)
+.private-words
+
+# Scratch
+.npm-cache/
+.qa/
+*.log
+.idea/
+.vscode/

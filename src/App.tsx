@@ -43,6 +43,14 @@ function storeToken(token: string) {
   }
 }
 
+/** The chat that the address names, as the link in a notification does. The address forgets it at once, so that a reload shows the list. */
+function linkedChat(): string | null {
+  const id = new URLSearchParams(window.location.search).get("chat");
+  window.history.replaceState(null, "", window.location.pathname);
+  if (id) window.history.pushState({ chat: id }, "");
+  return id;
+}
+
 export default function App() {
   const [token, setToken] = useState(readStoredToken);
   const [authState, setAuthState] = useState<AuthState>("checking");
@@ -53,7 +61,7 @@ export default function App() {
   const [bridgeOnline, setBridgeOnline] = useState(false);
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState(linkedChat);
   const [conversationsLoading, setConversationsLoading] = useState(true);
   const [conversationsError, setConversationsError] = useState("");
 
@@ -69,6 +77,19 @@ export default function App() {
   const [actionError, setActionError] = useState("");
   const [newChatOpen, setNewChatOpen] = useState(false);
   const refresh = useCallback(() => setGeneration((value) => value + 1), []);
+
+  /** Open a chat, or the list. An open chat is an entry in the browser's history, so that going back leads to the list. */
+  const select = useCallback((id: string | null) => {
+    setSelectedId(id);
+    const { state } = window.history;
+    if (id) window.history[state ? "replaceState" : "pushState"]({ chat: id }, "");
+    else if (state?.chat) window.history.back();
+  }, []);
+  useEffect(() => {
+    const onMove = () => setSelectedId(window.history.state?.chat ?? null);
+    window.addEventListener("popstate", onMove);
+    return () => window.removeEventListener("popstate", onMove);
+  }, []);
 
   const resetToLogin = useCallback((message = "") => {
     storeToken("");
@@ -184,10 +205,10 @@ export default function App() {
             });
             setTurnCache((current) => ({ ...current, [shown]: collectionFrom({ turns: payload.turns }, ["turns"]).flatMap(normalizeTurn) }));
             setNotice(typeof payload.notice === "string" ? payload.notice : "");
-            setApprovals(collectionFrom({ approvals: payload.approvals }, ["approvals"]).map(normalizeApproval));
+            setApprovals(collectionFrom({ approvals: payload.approvals }, ["approvals"]).map(normalizeApproval).sort((left, right) => left.askedAt.localeCompare(right.askedAt)));
             setMessagesError("");
           } else if (selectedId && !list.some((conversation) => conversation.id === selectedId)) {
-            setSelectedId(null);
+            select(null);
           }
         } catch (cause) {
           if (signal.aborted || isAbortError(cause)) return;
@@ -207,7 +228,7 @@ export default function App() {
     };
     void follow();
     return () => controller.abort();
-  }, [authState, token, selectedId, generation, handleUnauthorized]);
+  }, [authState, token, selectedId, generation, handleUnauthorized, select]);
 
   // A phone suspends background pages, so reconnect the moment this one returns.
   useEffect(() => {
@@ -220,22 +241,27 @@ export default function App() {
     };
   }, [refresh]);
 
-  /** Run one button's request and show why it failed, if it did. */
-  const act = useCallback(async (path: string, body: unknown, method: "POST" | "DELETE" = "POST") => {
-    setActionError("");
+  /** Run one button's request. */
+  const request = useCallback(async (path: string, body: unknown, method: "POST" | "DELETE" = "POST") => {
     try {
       await apiRequest<unknown>(path, method === "DELETE" ? { method, token } : { method, token, body });
       refresh();
     } catch (cause) {
       if (isAuthError(cause)) handleUnauthorized();
-      else setActionError(errorMessage(cause));
+      throw cause;
     }
   }, [token, refresh, handleUnauthorized]);
+
+  /** The same, and show below the chat why it failed, if it did. */
+  const act = useCallback(async (...what: Parameters<typeof request>) => {
+    setActionError("");
+    await request(...what).catch((cause: unknown) => { if (!isAuthError(cause)) setActionError(errorMessage(cause)); });
+  }, [request]);
 
   const createConversation = async (title: string) => {
     try {
       const created = createdConversationFrom(await apiRequest<unknown>("/api/conversations", { method: "POST", token, body: { title } }));
-      if (created) setSelectedId(created.id);
+      if (created) select(created.id);
       refresh();
     } catch (cause) {
       if (isAuthError(cause)) handleUnauthorized();
@@ -303,6 +329,8 @@ export default function App() {
   }, [selectedId, sending, token, refresh, handleUnauthorized]);
 
   const selectedConversation = conversations.find((conversation) => conversation.id === selectedId) ?? null;
+  /** A linked chat is not known until the list is there. If the list cannot be loaded, it says why. */
+  const showsChat = selectedId !== null && (selectedConversation !== null || conversationsLoading);
   const messages = selectedId ? withReactions(sortMessages(messageCache[selectedId] ?? [])) : [];
 
   if (authState === "checking") {
@@ -331,11 +359,11 @@ export default function App() {
 
   return (
     <div className="flex h-full w-full overflow-hidden bg-wa-panel-bg text-wa-text-primary">
-      <aside className={`${selectedId ? "hidden md:flex" : "flex"} w-full shrink-0 border-wa-border pl-[env(safe-area-inset-left,0px)] md:w-[calc(360px+env(safe-area-inset-left,0px))] md:border-r lg:w-[calc(400px+env(safe-area-inset-left,0px))] min-h-0`}>
+      <aside className={`${showsChat ? "hidden md:flex" : "flex"} w-full shrink-0 border-wa-border pl-[env(safe-area-inset-left,0px)] md:w-[calc(360px+env(safe-area-inset-left,0px))] md:border-r lg:w-[calc(400px+env(safe-area-inset-left,0px))] min-h-0`}>
         <ConversationSidebar
           conversations={conversations}
           selectedId={selectedId}
-          onSelect={setSelectedId}
+          onSelect={select}
           onNew={() => setNewChatOpen(true)}
           loading={conversationsLoading}
           error={conversationsError}
@@ -344,7 +372,7 @@ export default function App() {
         />
       </aside>
 
-      <main className={`${selectedId ? "flex" : "hidden md:flex"} min-w-0 min-h-0 flex-1 pr-[env(safe-area-inset-right,0px)]`}>
+      <main className={`${showsChat ? "flex" : "hidden md:flex"} min-w-0 min-h-0 flex-1 pr-[env(safe-area-inset-right,0px)]`}>
         {selectedConversation ? (
           <ChatPanel
             conversation={selectedConversation}
@@ -356,14 +384,14 @@ export default function App() {
             approvals={approvals}
             busyIn={Object.fromEntries(conversations.filter((item) => item.id !== selectedConversation.id).flatMap((item) => item.working.map((device) => [device, item.title])))}
             needsYouElsewhere={conversations.some((item) => item.needsYou && item.id !== selectedConversation.id)}
-            onAnswer={(approval: Approval, allow: boolean) => act(`/api/conversations/${encodeURIComponent(selectedConversation.id)}/approvals/${approval.id}`, { allow })}
+            onAnswer={(approval: Approval, allow: boolean) => request(`/api/conversations/${encodeURIComponent(selectedConversation.id)}/approvals/${approval.id}`, { allow })}
             loading={!selectedId || (!messageCache[selectedId] && !messagesError)}
             error={messageCache[selectedConversation.id] ? "" : messagesError}
             offline={!bridgeOnline}
             actionError={actionError}
             onDismissError={() => setActionError("")}
             sending={sending}
-            onBack={() => setSelectedId(null)}
+            onBack={() => select(null)}
             onSend={sendMessage}
             onReply={(text: string) => void sendMessage({ kind: "text", text: `@desktop ${text}`, mime: "text/plain", data_base64: "" }).catch((cause: unknown) => setActionError(errorMessage(cause)))}
             onRetry={refresh}
@@ -373,7 +401,7 @@ export default function App() {
             onRelease={() => void act("/api/laptop/release", {})}
             onDelete={() => void act(`/api/conversations/${encodeURIComponent(selectedConversation.id)}`, undefined, "DELETE")}
           />
-        ) : (
+        ) : showsChat ? <div className="chat-wallpaper h-full w-full" /> : (
           <div className="chat-wallpaper flex h-full w-full flex-col items-center justify-center p-6 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-wa-panel-bg text-wa-primary shadow-sm"><MessageCircle size={31} /></span>
             <h2 className="mt-5 text-xl font-semibold">Your shared conversations</h2>

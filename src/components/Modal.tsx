@@ -14,7 +14,7 @@ export function Modal({ label, onClose, className, children }: { label: string; 
     element.querySelector("input")?.focus();
     // An entry of its own in the history, so that a phone's back gesture closes this instead of leaving the chat.
     const level = depth() + 1;
-    window.history.pushState({ modal: level }, "");
+    window.history.pushState({ ...window.history.state, modal: level }, "");
     const onBack = () => { if (depth() < level) close.current(); };
     window.addEventListener("popstate", onBack);
     return () => {

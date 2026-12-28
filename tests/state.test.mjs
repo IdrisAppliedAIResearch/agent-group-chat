@@ -7,11 +7,11 @@ import { createServer } from 'vite';
 const vite = await createServer({ root: path.resolve(import.meta.dirname, '..'), logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] } });
 after(() => vite.close());
 const load = name => vite.ssrLoadModule(`/src/lib/${name}.ts`);
-const [{ normalizeMessage, normalizePresence, normalizeTurn, sortMessages }, { deviceStatus, messageStatus, openQuestion }, format, { withColors, pictureOf, COLORS }] = await Promise.all(['normalize', 'devices', 'format', 'pictures'].map(load));
+const [{ normalizeApproval, normalizeMessage, normalizePresence, normalizeTurn, sortMessages }, { deviceStatus, messageStatus, openQuestion }, format, { withColors, pictureOf, COLORS }] = await Promise.all(['normalize', 'devices', 'format', 'pictures'].map(load));
 
 const presence = (laptop = 'online', model = 'ready') => normalizePresence({ desktop: { model: { state: 'ready' }, working: false }, laptop: { state: laptop, model: { state: model }, working: false } });
 const turn = (device, state, extra = {}) => normalizeTurn({ message_id: 'm1', device, state, ...extra })[0];
-const at = (presence, turns = [], extra = {}) => ({ presence, turns, asking: false, busyIn: {}, working: [], ...extra });
+const at = (presence, turns = [], extra = {}) => ({ presence, turns, asking: [], busyIn: {}, working: [], ...extra });
 
 test('a tag at the start of a message is its address, not its text', () => {
   assert.equal(format.taggedDevice('@Laptop: run it'), 'laptop'); assert.equal(format.withoutTag('@laptop, run it'), 'run it');
@@ -32,7 +32,7 @@ test('each state of a device has its own mark', () => {
   assert.equal(mark('laptop', at(presence())), 'ready'); assert.equal(mark('laptop', at(presence('offline'))), 'off');
   assert.equal(mark('laptop', at(presence('starting'))), 'soon'); assert.equal(mark('laptop', at(presence('incompatible'))), 'problem');
   assert.equal(mark('laptop', at(presence(), [turn('laptop', 'working')])), 'working');
-  assert.equal(mark('desktop', at(presence(), [], { asking: true })), 'permission');
+  for (const [device, other] of [['desktop', 'laptop'], ['laptop', 'desktop']]) { const asks = at(presence(), [], { asking: [device] }); assert.equal(mark(device, asks), 'permission'); assert.equal(mark(other, asks), 'ready'); }
   assert.equal(mark('desktop', at(presence(), [turn('desktop', 'working', { progress: { tool: 'ask_user_question' } })])), 'question');
   const silent = new Date(Date.now() - 200_000).toISOString();
   assert.equal(deviceStatus('laptop', at(presence(), [turn('laptop', 'working', { progress: { last_activity_at: silent } })])).word, 'silent');
@@ -56,6 +56,10 @@ test('a formula is a formula, a price stays a price, and code stays code', async
   assert.deepEqual(found('So:\n\n$$\nx = 1\n$$\n'), [['x = 1', true]]);
   for (const text of ['A coffee costs $5 and a cake $7.', 'It is $20/month or US$ 5.', 'In code: `$x$`', '```sh\necho $HOME and $$ stay\n```', 'A mark: \\[INFO\\]']) assert.deepEqual(found(text), [], text);
   const { text, formulas } = takeFormulas('so $x$ it is'); assert.equal(withSources(text, formulas), 'so $x$ it is');
+});
+
+test('a permission request belongs to the desktop, unless it says otherwise', () => {
+  assert.deepEqual(['laptop', 'desktop', 'toaster', undefined].map(device => normalizeApproval({ id: 'a', device }).device), ['laptop', 'desktop', 'desktop', 'desktop']);
 });
 
 test('unknown data does no harm', () => {

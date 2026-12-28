@@ -80,7 +80,7 @@ npm run pictures                      # take the pictures above again
 
 ## Security
 
-**Everyone who can write in this chat can act on your computers.** As published, the laptop's agent has administrator rights on the laptop and asks nobody. If you do not want that, leave out `DSH_PERMISSION_MODE` in [step 6](https://github.com/IdrisAppliedAIResearch/dsh-idris/blob/idris/fork/bridge/playbook/README.md#step-6-its-agent-and-the-chat) of the set-up.
+**Everyone who can write in this chat can act on your computers.** As published, the laptop's agent has administrator rights on the laptop. It asks only before it deletes something, and whoever can write in the chat can answer that, too. If you do not want that, leave out `DSH_PERMISSION_MODE` in [step 8](https://github.com/IdrisAppliedAIResearch/dsh-idris/blob/idris/fork/bridge/playbook/README.md#step-8-the-chat) of the set-up.
 
 - **Never put it on the internet.** Keep the bridge on `127.0.0.1` and share it over a private network such as Tailscale.
 - **Leave the login on,** unless only your own devices are in that network. The bridge checks it, not the app.

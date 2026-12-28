@@ -28,7 +28,7 @@ export function MessageHistory({ messages, situation, approvals, notice, onAnswe
   const { turns } = situation;
   const area = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  /** The bubble that waits for the person: a permission request or a question. */
+  /** What waits for the person: permission requests, or else a question. */
   const request = useRef<HTMLDivElement>(null);
   const newest = useRef<HTMLDivElement>(null);
   /** Long messages that were opened. They stay open until the chat is left. */
@@ -87,12 +87,19 @@ export function MessageHistory({ messages, situation, approvals, notice, onAnswe
   };
 
   const last = messages.at(-1);
-  const approval = approvals[0];
-  const question = approval ? undefined : openQuestion(messages, turns);
+  const { asking } = situation;
+  /** The oldest permission request of each agent. What else it asks comes after that. */
+  const requests = approvals.filter(({ device }, place) => asking.indexOf(device) === place);
+  const requested = requests.map(({ id }) => id).join();
+  const question = asking.includes("desktop") ? undefined : openQuestion(messages, turns);
   useLayoutEffect(() => {
     if (last?.outgoing) following.current = true;
     pin();
-  }, [last?.id, last?.outgoing, approval?.id, question?.id]);
+  }, [last?.id, last?.outgoing, requested, question?.id]);
+  /** When the permission requests last changed. That can move the buttons of one under a finger that meant another. */
+  const changed = useRef(0);
+  useLayoutEffect(() => { changed.current = performance.now(); }, [requested]);
+  const isMoving = () => performance.now() - changed.current < 500;
   // Sizes change on their own too: an image finishes loading, the message field grows, the phone is turned.
   useLayoutEffect(() => {
     const observer = new ResizeObserver(() => pin());
@@ -101,10 +108,10 @@ export function MessageHistory({ messages, situation, approvals, notice, onAnswe
     return () => observer.disconnect();
   }, []);
 
-  // While the desktop waits for the person, its request stands in for its live bubble.
-  const live = DEVICE_IDS.filter((device) => !(device === "desktop" && (approval || question)) && (runningTurn(turns, device) || worksOnItsOwn(device, situation)));
-  const target = unseen === "newest" ? "Go to the newest message" : approval ? "Go to the permission request" : "Go to the question";
-  const senders = [...messages.map((message) => message.sender), ...live, ...(approval ? ["desktop"] : [])];
+  // While an agent waits for the person, its request stands in for its live bubble.
+  const live = DEVICE_IDS.filter((device) => !asking.includes(device) && !(device === "desktop" && question) && (runningTurn(turns, device) || worksOnItsOwn(device, situation)));
+  const target = unseen === "newest" ? "Go to the newest message" : requests.length > 0 ? "Go to the permission request" : "Go to the question";
+  const senders = [...messages.map((message) => message.sender), ...live, ...requests.map(({ device }) => device)];
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -127,12 +134,16 @@ export function MessageHistory({ messages, situation, approvals, notice, onAnswe
                 </div>
               )}
               {messages.map((message, index) => (
-                <div key={message.id} ref={(element) => { if (message === question) request.current = element; if (message === last) newest.current = element; }}>
+                <div key={message.id} ref={(element) => { if (message === question && requests.length === 0) request.current = element; if (message === last) newest.current = element; }}>
                   <Message message={message} turns={turns.filter((turn) => turn.messageId === message.id)} showTail={senders[index + 1] !== message.sender} onReply={message === question ? onReply : undefined} sending={sending} onRetryTurn={onRetryTurn} onOpen={open} betweenAgents={isBetweenAgents(message, messages, turns)} unfolded={unfolded.has(message.id)} onUnfold={() => unfold(message.id)} />
                 </div>
               ))}
               {live.map((device) => <LiveBubble key={device} device={device} turn={runningTurn(turns, device)} onStop={onStop} />)}
-              {approval && <div ref={request}><ApprovalBubble key={approval.id} approval={approval} waiting={approvals.length} onAnswer={onAnswer} /></div>}
+              {requests.length > 0 && (
+                <div ref={request}>
+                  {requests.map((approval) => <ApprovalBubble key={approval.id} approval={approval} waiting={asking.filter((device) => device === approval.device).length} isMoving={isMoving} onAnswer={onAnswer} />)}
+                </div>
+              )}
               {notice && (
                 <p role="status" className="mx-auto mb-[6px] mt-1 flex max-w-[90%] items-start gap-2 rounded-lg bg-wa-bubble-system px-3 py-2 text-[12.5px] leading-[17px] text-wa-text-primary shadow-sm @2xl:max-w-md">
                   <PauseCircle size={16} aria-hidden="true" className="shrink-0 text-wa-yellow-400" />{notice}
@@ -145,7 +156,7 @@ export function MessageHistory({ messages, situation, approvals, notice, onAnswe
 
       {unseen && (
         <button type="button" onClick={catchUp} aria-label={target} title={target} className={`absolute bottom-4 right-[10px] flex size-11 items-center justify-center rounded-full shadow-lg ${unseen === "request" ? "bg-wa-yellow-400 text-wa-bg" : "bg-wa-panel-header-bg text-wa-icon-default"}`}>
-          {unseen === "newest" ? <ChevronDown size={24} aria-hidden="true" /> : approval ? <ShieldAlert size={22} aria-hidden="true" /> : <MessageCircleQuestion size={22} aria-hidden="true" />}
+          {unseen === "newest" ? <ChevronDown size={24} aria-hidden="true" /> : requests.length > 0 ? <ShieldAlert size={22} aria-hidden="true" /> : <MessageCircleQuestion size={22} aria-hidden="true" />}
         </button>
       )}
 

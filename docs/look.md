@@ -15,9 +15,10 @@ The look is WhatsApp's dark theme and is meant to stay that way. Its colors and 
 | Device status | Under the chat name: green ready, dots working, amber busy or starting, grey off, red broken, shield or question mark needs you. A tap shows the details. |
 | Message state | Clock waiting, grey ticks delivered, blue ticks taken up, red mark failed. The reason sits in the bubble; a tap on it tries again. In a message to both the laptop comes second: until the desktop has answered, the ticks follow the desktop and the laptop's icon is dimmed. |
 | Reaction | The 👍 of an agent that has nothing to add to the other one's answer. It hangs on the edge of that answer with the agent's picture, instead of a bubble of its own. |
-| Permission request | An incoming bubble with the whole command and two reply buttons. An amber button leads to it when it is out of view. |
+| Permission request | An incoming bubble from the agent that asks, with the whole command and two reply buttons. If both ask, there are two. An amber button leads there when they are out of view. If an answer does not get through, the bubble says why. |
 | Question from the desktop | A normal message with its choices as reply buttons, until it is answered. |
 | Recipients | The two device icons in the message field. At least one is always on; typing `@laptop` or `@desktop` also works. |
+| Link to a chat | `/group/?chat=<id>` opens it, for example from a notification. An open chat is an entry in the browser's history, so going back leads to the list. |
 | Limits and pauses | A system message in the middle of the chat. |
 
 Icons come first and a word follows only where the icon is not enough. Every control is at least 44 px to tap. `src/lib/devices.ts` turns the bridge's data into these states.

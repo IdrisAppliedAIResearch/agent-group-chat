@@ -101,8 +101,8 @@ function restingStatus(device: Device, presence: Presence): DeviceStatus {
 export interface Situation {
   presence: Presence | null;
   turns: Turn[];
-  /** The desktop agent is stopped until the person answers. */
-  asking: boolean;
+  /** Their agents are stopped until the person gives or denies a permission. */
+  asking: Device[];
   /** The title of another chat that has work for a device. */
   busyIn: Partial<Record<Device, string>>;
   /** Devices at work in this chat, also on something typed in the agent's own app. That has no turn. */
@@ -115,7 +115,7 @@ export const worksOnItsOwn = (device: Device, { presence, turns, busyIn, working
 
 export function deviceStatus(device: Device, situation: Situation): DeviceStatus {
   const { presence, turns, asking, busyIn } = situation;
-  if (asking && device === "desktop") return { mark: "permission", word: "", sentence: "Needs your permission" };
+  if (asking.includes(device)) return { mark: "permission", word: "", sentence: "Needs your permission" };
   const turn = runningTurn(turns, device);
   if (turn) {
     const { label, held } = activity(turn, Date.now());

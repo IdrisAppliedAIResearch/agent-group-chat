@@ -41,7 +41,7 @@ export function ChatPanel({
   conversation, messages, turns, presence, notice, approvals, busyIn, needsYouElsewhere, onAnswer, offline, actionError, onDismissError, loading, error, sending,
   onBack, onSend, onReply, onRetry, onRetryTurn, onStop, onWake, onRelease, onDelete,
 }: ChatPanelProps) {
-  const situation = { presence, turns, asking: approvals.length > 0, busyIn, working: conversation.working };
+  const situation = { presence, turns, asking: approvals.map(({ device }) => device), busyIn, working: conversation.working };
   return (
     <section className="chat-open @container flex h-full min-h-0 w-full flex-col bg-wa-panel-bg text-wa-text-primary" aria-label={`Conversation ${conversation.title}`}>
       <ChatHeader onBack={onBack} attention={needsYouElsewhere} actions={<ChatMenu presence={presence} onWake={onWake} onRelease={onRelease} onDelete={onDelete} />}>

@@ -109,9 +109,12 @@ export interface MessagePayload {
 
 export type UnknownRecord = Record<string, unknown>;
 
-/** A permission request that is holding up the desktop agent. */
+/** A permission request that is holding up an agent. */
 export interface Approval {
   id: string;
+  /** Whose agent asks. */
+  device: Device;
+  askedAt: string;
   tool: string;
   reason: string;
   command: string;

@@ -1,5 +1,5 @@
 /* App-shell only: never cache or intercept bridge API requests. */
-const CACHE_NAME = "group-chat-shell-v16";
+const CACHE_NAME = "group-chat-shell-v17";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -10,6 +10,7 @@ What the app asks of its server, the [conversation bridge](https://github.com/Id
 | `GET /api/files/{message}/{n}` | One of a message's `attachments` `{name, size, type, url}`, pictures also with `{width, height}`; `?download=1` saves it. |
 | `POST /api/conversations/{id}/interrupt` `{device}` | Stop |
 | `POST /api/conversations/{id}/retry` `{message_id, device}` | Retry |
+| `POST /api/conversations/{id}/approvals/{approval}` `{allow}` | Answer a permission request. Each of the chat's `approvals` names the `device` that asks. |
 | `POST /api/laptop/wake`, `POST /api/laptop/release` | Get the laptop ready, or free it |
 | `POST /api/login` `{token}` | Sign in when login is on |
 

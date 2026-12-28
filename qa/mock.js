@@ -56,6 +56,10 @@ const SCENES = {
   own: { messages: talk.slice(1, 3), presence: { desktop: { model: ready, working: true }, laptop: online(true) }, turns: [turn('m2', 'laptop', 'working', { started_at: ago(75), progress: { steps: 4, tool: 'pwsh', last_activity_at: ago(2) } })], conversations: [chat('c1', 'Duplicate finder tool', 'Halfway through.', 5, ['desktop', 'laptop']), ...chats.slice(1)] },
   // the same as permission, with a long script, a long reason and a second request behind it
   script: { messages: talk.slice(0, 3), presence: { desktop: { model: ready, working: true }, laptop: online() }, turns: [turn('m1', 'desktop', 'working', { progress: { steps: 6, tool: 'pwsh', last_activity_at: ago(3) } })], approvals: [{ id: 'a1', tool: 'pwsh', reason: 'This command writes outside the project folder, and it starts a program that was not used in this chat before. Check both paths.', command: Array.from({ length: 30 }, (_, i) => `Copy-Item 'C:\\Users\\me\\Projects\\dupes\\part-${i}.py' 'D:\\backup\\'`).join('\n') }, { id: 'a2', tool: 'pwsh', reason: '', command: 'dir' }] },
+  // the laptop asks for permission, and is gone when the person answers
+  laptop: { messages: talk.slice(0, 3), presence: { desktop: { model: ready, working: false }, laptop: online(true) }, turns: [turn('m2', 'laptop', 'working', { origin: 'desktop', started_at: ago(75), progress: { steps: 4, tool: 'pwsh', last_activity_at: ago(2) } })], approvals: [{ id: 'a3', device: 'laptop', asked_at: ago(20), tool: 'pwsh', reason: 'This command removes a folder.', command: "Remove-Item -LiteralPath 'C:\\Users\\me\\Projects\\dupes\\old' -Recurse" }] },
+  // both ask at once, the laptop first, and the desktop has a second one
+  both: { messages: talk.slice(0, 3), presence: { desktop: { model: ready, working: true }, laptop: online(true) }, turns: [turn('m1', 'desktop', 'working', { progress: { steps: 6, tool: 'pwsh', last_activity_at: ago(3) } }), turn('m2', 'laptop', 'working', { origin: 'desktop', started_at: ago(75), progress: { steps: 4, tool: 'pwsh', last_activity_at: ago(2) } })], approvals: [{ id: 'a1', device: 'desktop', asked_at: ago(9), tool: 'pwsh', reason: 'This command removes one target.', command: "Remove-Item -LiteralPath 'C:\\Users\\me\\Projects\\old-backups\\2026-10-03-full.zip' -Force" }, { id: 'a2', device: 'desktop', asked_at: ago(8), tool: 'pwsh', reason: '', command: 'dir' }, { id: 'a3', device: 'laptop', asked_at: ago(20), tool: 'pwsh', reason: 'This command removes a folder.', command: "Remove-Item -LiteralPath 'C:\\Users\\me\\Projects\\dupes\\old' -Recurse" }] },
   // the desktop agent asked something and waits; the laptop goes on
   question: { messages: [...talk.slice(0, 3), message('m7', 'desktop', 'human', 'Two copies of **invoice.pdf** differ in one byte. Which one should I keep?', 40, { choices: ['The newer one', 'The older one', 'Both, and rename the second one so that neither is lost'] })], presence: { desktop: { model: ready, working: true }, laptop: online(true) }, turns: [turn('m1', 'desktop', 'working', { progress: { steps: 6, tool: 'ask_user_question', last_activity_at: ago(40) } }), turn('m2', 'laptop', 'working', { started_at: ago(75), progress: { steps: 4, tool: 'pwsh', last_activity_at: ago(2) } })], conversations: [chat('c1', 'Duplicate finder tool', 'Which one should I keep?', 5, ['desktop', 'laptop'], true), ...chats.slice(1)] },
   // laptop off, one message waiting, one that failed, one stopped
@@ -154,8 +158,13 @@ window.fetch = async (input, options) => {
     const sent = message(id, 'human', to?.[1] ?? 'both', text.replace(/^@(desktop|laptop) ?/, ''), 0, { attachments: name ? [[name, Math.floor(data_base64.length * 0.75), type, type === 'image' ? url : undefined]] : [] });
     state.messages = [...state.messages, kind === 'image' || kind === 'audio' ? { ...sent, kind, mime, media_url: url } : sent];
   }
+  if (path.includes('/approvals/')) {
+    if (SCENE === 'laptop') return reply({ ok: false, error: 'The laptop did not answer. It may be off or asleep.' }, 502);
+    state.approvals = state.approvals.filter(({ id }) => !path.endsWith(`/${id}`));
+  }
   if (!path.includes('/api/state')) return reply({ ok: true, authenticated: true });
   // Later requests are held open, like the real bridge does while nothing changes.
   if (path.includes('wait=20')) return new Promise(() => {});
-  return reply(path.includes('conversation=') ? state : { ok: true, version: 1, presence: state.presence, conversations: state.conversations });
+  const asked = /conversation=([^&]+)/.exec(path)?.[1];
+  return reply(state.conversations.some(({ id }) => id === asked) ? state : { ok: true, version: 1, presence: state.presence, conversations: state.conversations });
 };

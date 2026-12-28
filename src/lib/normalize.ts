@@ -97,7 +97,7 @@ export function normalizeTurn(raw: UnknownRecord): Turn[] {
 }
 
 export function normalizeApproval(raw: UnknownRecord): Approval {
-  return { id: stringValue(raw.id), tool: stringValue(raw.tool), reason: stringValue(raw.reason), command: stringValue(raw.command) };
+  return { id: stringValue(raw.id), device: raw.device === "laptop" ? "laptop" : "desktop", askedAt: stringValue(raw.asked_at), tool: stringValue(raw.tool), reason: stringValue(raw.reason), command: stringValue(raw.command) };
 }
 
 function normalizeModel(value: unknown): ModelInfo {

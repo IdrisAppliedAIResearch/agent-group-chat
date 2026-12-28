@@ -1,0 +1,7 @@
+{
+  "settings": ".env.local",
+  "build": "npm run build",
+  "places": [{ "from": "dist", "to": "RELEASE_DIR", "built": true, "mirror": "assets", "last": "index.html" }],
+  "served": { "url": "LIVE_URL", "file": "dist/index.html" },
+  "then": "It is live at once; an open app shows it after a reload."
+}

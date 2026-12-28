@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Check, ShieldAlert, X } from "lucide-react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { Check, ChevronDown, ShieldAlert, X } from "lucide-react";
 import { ChatBubble, REPLY_BUTTON } from "@/components/ui/whatsapp/chat-bubble";
 import { errorMessage } from "../lib/api";
 import { DEVICES } from "../lib/devices";
@@ -15,6 +15,35 @@ interface ApprovalBubbleProps {
   /** The bubbles have just moved, so a tap may have meant another one. */
   isMoving: () => boolean;
   onAnswer: OnAnswer;
+}
+
+/**
+ * What the agent wants, in full. It never grows past the screen: a long command scrolls in here, and the
+ * buttons below stay in view. While there is more to read, the lower edge fades out.
+ */
+function Request({ children }: { children: ReactNode }) {
+  const area = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = () => {
+    const { scrollHeight, scrollTop, clientHeight } = area.current!;
+    setMore(scrollHeight - scrollTop - clientHeight > 4);
+  };
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(measure);
+    observer.observe(area.current!);
+    for (const part of area.current!.children) observer.observe(part);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className="relative -mx-3">
+      <div ref={area} onScroll={measure} tabIndex={0} role="group" aria-label="The whole request" className="max-h-[max(7rem,calc(100dvh-22rem))] overflow-y-auto px-3 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-wa-primary">{children}</div>
+      {more && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 flex h-14 items-end justify-center bg-gradient-to-t from-wa-bubble-incoming to-transparent">
+          <ChevronDown size={20} className="text-wa-text-secondary" />
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** An agent asks before it goes on: a message with two reply buttons. */
@@ -52,8 +81,10 @@ export function ApprovalBubble({ approval, waiting, isMoving, onAnswer }: Approv
           </div>
         }
       >
-        <p className="[overflow-wrap:anywhere]">{approval.reason || `Allow ${approval.tool || "this"}?`}</p>
-        {approval.command && <pre className="mt-2 whitespace-pre-wrap rounded-[0.4rem] bg-wa-bg-deeper p-2.5 font-mono text-[12.5px] leading-[18px] [overflow-wrap:anywhere]">{approval.command}</pre>}
+        <Request>
+          <p className="[overflow-wrap:anywhere]">{approval.reason || `Allow ${approval.tool || "this"}?`}</p>
+          {approval.command && <pre className="mt-2 whitespace-pre-wrap rounded-[0.4rem] bg-wa-bg-deeper p-2.5 font-mono text-[12.5px] leading-[18px] [overflow-wrap:anywhere]">{approval.command}</pre>}
+        </Request>
         {problem && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-wa-text-critical [overflow-wrap:anywhere]">{problem}</p>}
       </ChatBubble>
     </section>

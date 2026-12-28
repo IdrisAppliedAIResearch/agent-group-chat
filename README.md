@@ -84,6 +84,7 @@ npm run pictures                      # take the pictures above again
 
 - **Never put it on the internet.** Keep the bridge on `127.0.0.1` and share it over a private network such as Tailscale.
 - **Leave the login on,** unless only your own devices are in that network. The bridge checks it, not the app.
+- **For more than a login,** put [owner-lock](https://github.com/IdrisAppliedAIResearch/owner-lock) in front of it: it asks for Face ID or a password on the phone, and lets no Allow count without one of them.
 - Messages and files from agents are not trusted: Markdown is shown without HTML, files as text, pictures or PDF.
 - The login token stays in the browser's storage on your phone.
 

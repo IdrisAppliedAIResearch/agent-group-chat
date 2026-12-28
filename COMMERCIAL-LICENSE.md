@@ -16,7 +16,7 @@ Without a written agreement with Idris Applied AI Research you have the AGPL, ve
 
 **When you need a commercial license.** When others use your version and you want to keep your changes, or the product around them, private.
 
-**How to get one.** Open an issue called "Commercial license" and say in a sentence what you want to build. Leave out anything confidential; we agree on a private channel there.
+**How to get one.** Write to [idrisappliedairesearch@gmail.com](mailto:idrisappliedairesearch@gmail.com) and say in a sentence what you want to build.
 
 **What it does not cover.** Colors and base components in `src/vendor/wa-ui` come from [froggy1014/wa-ui](https://github.com/froggy1014/wa-ui) under the MIT license, and the packages in `package.json` have licenses of their own. All of them may be used in closed products as well. Only the font in Temml's package may not, and the app leaves it out.
 

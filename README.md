@@ -94,6 +94,6 @@ Please report a security problem privately, under *Security* → *Report a vulne
 **Dual licensed** by Idris Applied AI Research:
 
 - [AGPL-3.0-or-later](LICENSE): free, for everyone. If others use your version, also over a network, they must be able to get its source.
-- A [commercial license](COMMERCIAL-LICENSE.md), if you want to keep your changes private.
+- A [commercial license](COMMERCIAL-LICENSE.md), if you want to keep your changes private: write to [idrisappliedairesearch@gmail.com](mailto:idrisappliedairesearch@gmail.com).
 
 Pull requests need a short [agreement](CONTRIBUTING.md#contributor-agreement), so that both licenses can cover them. Colors and base components come from [froggy1014/wa-ui](https://github.com/froggy1014/wa-ui) and stay under its [MIT license](src/vendor/wa-ui/LICENSE); the packages from npm, such as React and Temml, keep theirs. See the [notices](THIRD-PARTY-NOTICES.md). This project has no connection with WhatsApp.

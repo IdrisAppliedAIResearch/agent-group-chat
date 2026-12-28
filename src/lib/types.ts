@@ -118,4 +118,6 @@ export interface Approval {
   tool: string;
   reason: string;
   command: string;
+  /** Set when only the owner may say yes: what exactly gets signed. */
+  owner?: { request: string; text: string };
 }

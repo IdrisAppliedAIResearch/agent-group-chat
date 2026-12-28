@@ -62,6 +62,17 @@ test('a permission request belongs to the desktop, unless it says otherwise', ()
   assert.deepEqual(['laptop', 'desktop', 'toaster', undefined].map(device => normalizeApproval({ id: 'a', device }).device), ['laptop', 'desktop', 'desktop', 'desktop']);
 });
 
+test('an Allow takes the owner\'s proof along, if the question asks for one and a lock is there to give it', async () => {
+  const { proofFor } = await load('ownerLock'), asked = [], owner = { request: 'r1', text: 'del a.txt' }, base = { id: 'a', device: 'laptop', reason: 'Old file.', command: 'del a.txt' };
+  assert.equal(normalizeApproval(base).owner, undefined); assert.deepEqual(normalizeApproval({ ...base, owner }).owner, owner); assert.deepEqual(normalizeApproval({ ...base, owner: {} }).owner, { request: '', text: '' });
+  globalThis.window = {}; assert.deepEqual(await proofFor(normalizeApproval({ ...base, owner }), true), {}, 'no lock');
+  globalThis.window = { ownerLock: { approve: async question => { asked.push(question); return 'signed'; } } };
+  try {
+    assert.deepEqual(await proofFor(normalizeApproval(base), true), {}); assert.deepEqual(await proofFor(normalizeApproval({ ...base, owner }), false), {}); assert.equal(asked.length, 0, 'an ordinary question and a Deny ask nobody');
+    assert.deepEqual(await proofFor(normalizeApproval({ ...base, owner }), true), { proof: 'signed' }); assert.deepEqual(asked, [{ ...owner, device: 'laptop', shown: 'Old file.\ndel a.txt' }], 'whose question it is, and what stands in the bubble');
+  } finally { delete globalThis.window; }
+});
+
 test('unknown data does no harm', () => {
   assert.deepEqual(normalizeTurn({ device: 'toaster', state: 'working' }), []); assert.equal(normalizePresence('nonsense'), null);
   assert.equal(normalizeMessage({}, 3).id, 'message-3');

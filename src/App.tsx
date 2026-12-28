@@ -7,6 +7,7 @@ import { LoginScreen } from "./components/LoginScreen";
 import { NewConversationDialog } from "./components/NewConversationDialog";
 import { apiRequest, errorMessage, isAbortError, isAuthError } from "./lib/api";
 import { taggedDevice, withoutTag } from "./lib/format";
+import { proofFor } from "./lib/ownerLock";
 import {
   asRecord,
   collectionFrom,
@@ -384,7 +385,7 @@ export default function App() {
             approvals={approvals}
             busyIn={Object.fromEntries(conversations.filter((item) => item.id !== selectedConversation.id).flatMap((item) => item.working.map((device) => [device, item.title])))}
             needsYouElsewhere={conversations.some((item) => item.needsYou && item.id !== selectedConversation.id)}
-            onAnswer={(approval: Approval, allow: boolean) => request(`/api/conversations/${encodeURIComponent(selectedConversation.id)}/approvals/${approval.id}`, { allow })}
+            onAnswer={async (approval: Approval, allow: boolean) => request(`/api/conversations/${encodeURIComponent(selectedConversation.id)}/approvals/${approval.id}`, { allow, ...await proofFor(approval, allow) })}
             loading={!selectedId || (!messageCache[selectedId] && !messagesError)}
             error={messageCache[selectedConversation.id] ? "" : messagesError}
             offline={!bridgeOnline}

@@ -12,7 +12,7 @@ test('npm run demo shows the chats', { timeout: 90_000 }, async () => {
       demo.stdout.on('data', data => { said += data; const found = /http:\/\/\S+\/group\//.exec(said.replaceAll(/\x1b\[[0-9;]*m/g, '')); if (found) yes(found[0]); });
       demo.once('exit', code => no(new Error(`the demo ended with ${code}`)));
     });
-    const { stdout } = spawnSync(process.execPath, ['qa/shots.mjs', out, 'demo=393x852:mobile:await sleep(1500);return document.body.innerText'], { cwd: root, encoding: 'utf8', env: { ...process.env, SCENE: 'live', SHOT_URL: url } });
+    const { stdout } = spawnSync(process.execPath, ['qa/shots.mjs', out, `demo=393x852:mobile:for (let i = 0; i < 100 && !document.body.innerText.includes("Duplicate finder"); i++) await sleep(200);return document.body.innerText`], { cwd: root, encoding: 'utf8', env: { ...process.env, SCENE: 'live', SHOT_URL: url } });
     assert.match(stdout, /no page errors/);
     assert.match(stdout, /Duplicate finder/);
   } finally {

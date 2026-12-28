@@ -4,6 +4,7 @@ import { ChatBubble, REPLY_BUTTON } from "@/components/ui/whatsapp/chat-bubble";
 import { errorMessage } from "../lib/api";
 import { DEVICES } from "../lib/devices";
 import type { Approval } from "../lib/types";
+import { partsOf, visible } from "../lib/visible";
 import { Avatar } from "./Avatar";
 
 export type OnAnswer = (approval: Approval, allow: boolean) => Promise<void>;
@@ -46,9 +47,20 @@ function Request({ children }: { children: ReactNode }) {
   );
 }
 
+/** A text whose parts stand in their real order, and in which whatever was hidden stands out. */
+function Shown({ text }: { text: string }) {
+  return partsOf(text).map(({ text: part, kind }, index) => {
+    if (kind === "hidden") return <mark key={index} className="bg-transparent text-wa-yellow-400">{part}</mark>;
+    return kind === "backwards" ? <bdi key={index}>{part}</bdi> : part;
+  });
+}
+
 /** An agent asks before it goes on: a message with two reply buttons. */
 export function ApprovalBubble({ approval, waiting, isMoving, onAnswer }: ApprovalBubbleProps) {
   const { name, color } = DEVICES[approval.device];
+  // With the lock, exactly this gets signed, so nothing else may stand here.
+  const asked = approval.owner?.text ?? visible(approval.command);
+  const reason = approval.owner ? approval.reason : visible(approval.reason);
   const [busy, setBusy] = useState(false);
   /** Why the answer did not get through, for example because the laptop is gone. */
   const [problem, setProblem] = useState("");
@@ -82,8 +94,9 @@ export function ApprovalBubble({ approval, waiting, isMoving, onAnswer }: Approv
         }
       >
         <Request>
-          <p className="[overflow-wrap:anywhere]">{approval.reason || `Allow ${approval.tool || "this"}?`}</p>
-          {approval.command && <pre className="mt-2 whitespace-pre-wrap rounded-[0.4rem] bg-wa-bg-deeper p-2.5 font-mono text-[12.5px] leading-[18px] [overflow-wrap:anywhere]">{approval.command}</pre>}
+          <p className="[overflow-wrap:anywhere]">{reason ? <Shown text={reason} /> : `Allow ${approval.tool || "this"}?`}</p>
+          {(reason + asked).includes("⟨") && <p role="note" className="mt-2 rounded-[0.4rem] bg-wa-yellow-400/10 p-2.5 text-[13px] leading-[18px] text-wa-yellow-400">Careful: this contains hidden characters. They are shown as ⟨ ⟩. Deny it if you did not expect them.</p>}
+          {asked && <pre dir="ltr" className="mt-2 whitespace-pre-wrap rounded-[0.4rem] bg-wa-bg-deeper p-2.5 font-mono text-[12.5px] leading-[18px] [overflow-wrap:anywhere]"><Shown text={asked} /></pre>}
         </Request>
         {problem && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-wa-text-critical [overflow-wrap:anywhere]">{problem}</p>}
       </ChatBubble>

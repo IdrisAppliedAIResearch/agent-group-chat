@@ -69,8 +69,15 @@ test('an Allow takes the owner\'s proof along, if the question asks for one and 
   globalThis.window = { ownerLock: { approve: async question => { asked.push(question); return 'signed'; } } };
   try {
     assert.deepEqual(await proofFor(normalizeApproval(base), true), {}); assert.deepEqual(await proofFor(normalizeApproval({ ...base, owner }), false), {}); assert.equal(asked.length, 0, 'an ordinary question and a Deny ask nobody');
-    assert.deepEqual(await proofFor(normalizeApproval({ ...base, owner }), true), { proof: 'signed' }); assert.deepEqual(asked, [{ ...owner, device: 'laptop', shown: 'Old file.\ndel a.txt' }], 'whose question it is, and what stands in the bubble');
+    assert.deepEqual(await proofFor(normalizeApproval({ ...base, owner }), true), { proof: 'signed' }); assert.deepEqual(asked, [{ ...owner, device: 'laptop', shown: 'del a.txt' }], 'whose question it is, and what stands in the bubble');
   } finally { delete globalThis.window; }
+});
+
+test('a permission request shows what somebody could hide in it, and leaves the rest alone', async () => {
+  const { partsOf, visible } = await load('visible');
+  assert.equal(visible("Remove-Item 'C:\\Work\\a\u202etxt.b'"), "Remove-Item 'C:\\Work\\a⟨U+202E⟩txt.b'"); assert.equal(visible('no\u200btes\u00a0a'), 'no⟨U+200B⟩tes⟨U+00A0⟩a');
+  for (const text of ['Größe 日本 שלום.txt', '✅ done ⚠️ 👨‍👩‍👧 1️⃣', 'a\n\n\tb']) assert.equal(visible(text), text);
+  assert.deepEqual(partsOf('C:\\⟨U+202E⟩a\\שלום'), [{ text: 'C:\\', kind: 'plain' }, { text: '⟨U+202E⟩', kind: 'hidden' }, { text: 'a\\', kind: 'plain' }, { text: 'שלום', kind: 'backwards' }]);
 });
 
 test('unknown data does no harm', () => {

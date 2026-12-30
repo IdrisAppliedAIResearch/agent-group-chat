@@ -84,7 +84,7 @@ export function ApprovalBubble({ approval, waiting, isMoving, onAnswer }: Approv
         className="min-w-[256px]"
         showTail
         senderColor={color}
-        avatar={<Avatar device={approval.device} className="size-7" />}
+        avatar={<Avatar agent={approval.device} className="size-7" />}
         sender={<>{name}<ShieldAlert size={16} aria-hidden="true" className="text-wa-yellow-400" />{waiting > 1 && <span className="ml-auto font-normal text-wa-bubble-meta" title={`${waiting} requests are waiting`}>1/{waiting}</span>}</>}
         actions={
           <div className="grid grid-cols-2 divide-x divide-wa-border">

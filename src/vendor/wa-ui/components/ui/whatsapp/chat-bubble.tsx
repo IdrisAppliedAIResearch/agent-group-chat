@@ -7,6 +7,8 @@ export const REPLY_BUTTON = "flex min-h-11 w-full items-center justify-center ga
 
 interface ChatBubbleProps {
   variant: "incoming" | "outgoing";
+  /** In a chat of two: no column for pictures, so both sides mirror each other. */
+  direct?: boolean;
   /** The sender's name and what belongs beside it. Shown on incoming messages. */
   sender?: ReactNode;
   /** Text color class of the sender's name. */
@@ -28,12 +30,12 @@ interface ChatBubbleProps {
   className?: string;
 }
 
-export function ChatBubble({ variant, sender, senderColor, avatar, timestamp, status, meta, showTail, actions, reaction, aside, children, className }: ChatBubbleProps) {
+export function ChatBubble({ variant, direct = false, sender, senderColor, avatar, timestamp, status, meta, showTail, actions, reaction, aside, children, className }: ChatBubbleProps) {
   const isOutgoing = variant === "outgoing";
   return (
-    <div className={cn("flex w-full", isOutgoing ? "justify-end" : "justify-start @max-[640px]:pr-6", showTail ? "mb-[6px]" : "mb-[2px]")}>
+    <div className={cn("flex w-full", isOutgoing ? "justify-end" : cn("justify-start", !direct && "@max-[640px]:pr-6"), showTail ? "mb-[6px]" : "mb-[2px]")}>
       {/* Every incoming bubble keeps the column free, so all of them share one edge. */}
-      {!isOutgoing && <span className="mr-[10px] flex w-7 shrink-0 items-end">{showTail && avatar}</span>}
+      {!isOutgoing && !direct && <span className="mr-[10px] flex w-7 shrink-0 items-end">{showTail && avatar}</span>}
       <div
         className={cn(
           "font-wa relative min-w-[80px] max-w-[var(--wa-msg-max-width)] rounded-lg px-3 pb-[7px] pt-[6px]",

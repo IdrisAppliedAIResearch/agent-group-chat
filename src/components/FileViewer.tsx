@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Code, Download, ExternalLink, Eye, RefreshCw, X, ZoomIn, ZoomOut, type LucideIcon } from "lucide-react";
+import { ArrowLeft, CalendarPlus, Code, Download, ExternalLink, Eye, RefreshCw, UserPlus, X, ZoomIn, ZoomOut, type LucideIcon } from "lucide-react";
 import { errorMessage, isAbortError, isMissing, readFile } from "../lib/api";
 import { formatSize } from "../lib/format";
 import type { FileInfo } from "../lib/types";
@@ -12,6 +12,12 @@ const READABLE_BYTES = 1024 * 1024;
 
 /** Markdown that is worth formatting. A phone would freeze over a much longer one, so that is shown as text. */
 const canFormat = ({ type, size = 0 }: FileInfo): boolean => type === "markdown" && size <= 100 * 1024;
+
+/** What the phone does with a file it can take over. The person needs that, and not how the file is written. */
+const TAKES: Record<NonNullable<FileInfo["opens"]>, { icon: LucideIcon; label: string }> = {
+  calendar: { icon: CalendarPlus, label: "Add to calendar" },
+  contact: { icon: UserPlus, label: "Add contact" },
+};
 
 const CELL = "flex size-11 shrink-0 items-center justify-center rounded-full text-wa-icon-default transition-colors hover:bg-wa-hover";
 const BUTTON = "inline-flex h-11 items-center gap-2 rounded-xl bg-wa-primary px-4 font-medium text-white hover:bg-wa-primary-hover";
@@ -61,12 +67,13 @@ export function FileList({ files, onOpen, onClose }: { files: FileInfo[]; onOpen
 
 /** One file, opened. Its content is untrusted: text is only ever shown as text, never as a page. */
 export function FileViewer({ file, nested, onClose }: { file: FileInfo; nested: boolean; onClose: () => void }) {
-  /** The other way to look at it: the source of a Markdown file, or a picture up close. */
+  /** The other way to look at it: the source of a Markdown file or a calendar entry, or a picture up close. */
   const [other, setOther] = useState(false);
-  const { type, size = 0 } = file;
+  const { type, opens, size = 0 } = file;
+  const takes = opens && TAKES[opens];
   const toggle: { icon: LucideIcon; label: string } | null =
     type === "image" ? (other ? { icon: ZoomOut, label: "Fit to the screen" } : { icon: ZoomIn, label: "Zoom in" })
-    : canFormat(file) ? (other ? { icon: Eye, label: "Show formatted" } : { icon: Code, label: "Show source" })
+    : takes || canFormat(file) ? (other ? { icon: Eye, label: takes ? "Hide source" : "Show formatted" } : { icon: Code, label: "Show source" })
     : null;
   const href = file.url.includes("/api/files/") ? `${file.url}?download=1` : file.url;
   const download = <a href={href} download className={BUTTON}><Download size={18} aria-hidden="true" />Download</a>;
@@ -84,6 +91,7 @@ export function FileViewer({ file, nested, onClose }: { file: FileInfo; nested: 
       }
     >
       {type === "image" ? <ImageView file={file} close={other} onToggle={() => setOther((value) => !value)} />
+        : takes && !other ? <Note file={file}><OpenLink file={file} icon={takes.icon}>{takes.label}</OpenLink></Note>
         : type === "other" ? <Note file={file}>{download}</Note>
         : type !== "pdf" && size > READABLE_BYTES ? <Note file={file} text="Too large to show here.">{download}</Note>
         : <Content file={file} formatted={canFormat(file) && !other} />}
@@ -100,6 +108,11 @@ function Note({ file, text, children }: { file: FileInfo; text?: string; childre
       {children}
     </div>
   );
+}
+
+/** Hands the file over to the browser, which knows what the phone does with it. */
+function OpenLink({ file, icon: LinkIcon, children }: { file: FileInfo; icon: LucideIcon; children: string }) {
+  return <a href={file.url} target="_blank" rel="noopener noreferrer" className={BUTTON}><LinkIcon size={18} aria-hidden="true" />{children}</a>;
 }
 
 function Loading() {
@@ -130,7 +143,7 @@ function Content({ file, formatted }: { file: FileInfo; formatted: boolean }) {
   if (file.type === "pdf") {
     return showsPdf()
       ? <iframe src={file.url} title={file.name} className="min-h-0 w-full flex-1" />
-      : <Note file={file}><a href={file.url} target="_blank" rel="noopener noreferrer" className={BUTTON}><ExternalLink size={18} aria-hidden="true" />Open</a></Note>;
+      : <Note file={file}><OpenLink file={file} icon={ExternalLink}>Open</OpenLink></Note>;
   }
   if (text.trim() === "") return <Note file={file} text="This file is empty." />;
   return (

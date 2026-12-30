@@ -39,10 +39,12 @@ test('each state of a device has its own mark', () => {
   assert.equal(mark('laptop', at(null)), 'off');
 });
 
-test('a question stays open until the person answers the desktop', () => {
-  const messages = [{ id: 'q', sender: 'desktop', text: 'Which?', choices: ['A', 'B'], deliver_to: ['human'] }].map(normalizeMessage);
-  assert.equal(openQuestion(messages, [])?.id, 'q');
-  assert.equal(openQuestion([...messages, normalizeMessage({ id: 'a', sender: 'human', text: 'A', deliver_to: ['desktop'] }, 1)], []), undefined);
+test('a question stays open until the person answers whoever asked', () => {
+  for (const asker of ['desktop', 'claude']) {
+    const messages = [{ id: 'q', sender: asker, text: 'Which?', choices: ['A', 'B'], deliver_to: ['human'] }].map(normalizeMessage);
+    assert.equal(openQuestion(messages, [], asker)?.id, 'q');
+    assert.equal(openQuestion([...messages, normalizeMessage({ id: 'a', sender: 'human', text: 'A', deliver_to: [asker] }, 1)], [], asker), undefined);
+  }
 });
 
 test('messages keep the order of the bridge, whatever their clocks say', () => {

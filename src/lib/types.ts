@@ -12,9 +12,13 @@ export interface Conversation {
   working: string[];
   /** An agent in this chat waits for the person: a question or a permission request. */
   needsYou: boolean;
+  /** The chat of the person and Claude alone. No device takes part in it. */
+  withClaude: boolean;
 }
 
 export type Device = "desktop" | "laptop";
+/** Who writes to the person: the agent of a device, or Claude, which belongs to neither. */
+export type Agent = Device | "claude";
 
 export type TurnState =
   | "queued" | "delivered" | "preparing" | "working"
@@ -35,6 +39,8 @@ export interface Turn {
   steps: number;
   tool: string;
   lastActivityAt: string;
+  /** How often its model has not answered in a row. */
+  unanswered: number;
 }
 
 export interface ModelInfo {
@@ -50,6 +56,8 @@ export interface Presence {
     model: ModelInfo;
     working: boolean;
   };
+  /** Missing where the bridge does not know Claude. */
+  claude: { state: "online" | "away" } | null;
 }
 
 export interface FileInfo {
@@ -59,6 +67,8 @@ export interface FileInfo {
   /** In bytes, where it is known. */
   size?: number;
   type: "text" | "markdown" | "image" | "pdf" | "other";
+  /** The phone can take it over: an event for its calendar, or a contact. */
+  opens?: "calendar" | "contact";
   /** Of a picture, in pixels, if the bridge could read it. Only the picture itself knows for certain. */
   width?: number;
   height?: number;

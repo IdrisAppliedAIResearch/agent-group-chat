@@ -9,6 +9,8 @@ import type { Device, MessagePayload } from "../lib/types";
 import { documentInfo, factsOf, FileIcon } from "./FileCard";
 
 interface ComposerProps {
+  /** The person chooses which device answers. With Claude alone there is nobody to choose. */
+  addressed: boolean;
   sending: boolean;
   onSend: (payload: MessagePayload) => Promise<void>;
   /** Why the last action failed. */
@@ -54,7 +56,7 @@ async function prepare(file: File): Promise<Attachment> {
 /** Buttons around the field must not take the keyboard away from it. */
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
-export function Composer({ sending, onSend, problem, onDismissProblem }: ComposerProps) {
+export function Composer({ addressed, sending, onSend, problem, onDismissProblem }: ComposerProps) {
   const [text, setText] = useState("");
   const [chosen, setChosen] = useState<readonly Device[]>(DEVICE_IDS);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -66,9 +68,10 @@ export function Composer({ sending, onSend, problem, onDismissProblem }: Compose
   const filePicker = useRef<HTMLInputElement>(null);
 
   /** Typing a tag still works and wins over the icons. */
-  const tagged = taggedDevice(text);
+  const tagged = addressed ? taggedDevice(text) : undefined;
+  const wordsOf = (value: string) => (addressed ? withoutTag(value) : value).trim();
   const targets = tagged ? [tagged] : chosen;
-  const ready = !sending && !busy && (attachments.length > 0 ? attachments.every(({ data }) => data) : withoutTag(text).trim() !== "");
+  const ready = !sending && !busy && (attachments.length > 0 ? attachments.every(({ data }) => data) : wordsOf(text) !== "");
   const shownProblem = ownProblem || problem;
 
   /** Someone always answers: switching the last device off hands over to the other one. */
@@ -99,7 +102,7 @@ export function Composer({ sending, onSend, problem, onDismissProblem }: Compose
 
   const submit = async () => {
     if (!ready) return;
-    const [typed, words, tag] = [text, withoutTag(text).trim(), targets.length === 1 ? `@${targets[0]} ` : ""];
+    const [typed, words, tag] = [text, wordsOf(text), addressed && targets.length === 1 ? `@${targets[0]} ` : ""];
     setText("");
     setOwnProblem("");
     onDismissProblem();
@@ -179,7 +182,7 @@ export function Composer({ sending, onSend, problem, onDismissProblem }: Compose
             </div>
           </div>
         }
-        trailingActions={
+        trailingActions={!addressed ? <span className="w-3 shrink-0" /> :
           <div role="group" aria-label="Who should answer" className="flex shrink-0">
             {DEVICE_IDS.map((device) => {
               const { name, icon: DeviceIcon } = DEVICES[device];

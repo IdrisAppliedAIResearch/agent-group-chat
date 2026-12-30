@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, ImageOff, MessageCircleQuestion, Paperclip, RotateCcw, VolumeX } from "lucide-react";
 import { ChatBubble, REPLY_BUTTON } from "@/components/ui/whatsapp/chat-bubble";
-import { DEVICES, isDevice, isFailed, messageStatus } from "../lib/devices";
+import { AGENTS, DEVICES, isAgent, isDevice, isFailed, messageStatus } from "../lib/devices";
 import { formatMessageTime } from "../lib/format";
 import type { ChatMessage, FileInfo, Turn } from "../lib/types";
 import { Avatar } from "./Avatar";
@@ -12,6 +12,8 @@ import { isPicture, Picture, Pictures } from "./Picture";
 import { VoiceMessage } from "./VoiceMessage";
 
 interface MessageProps {
+  /** In a chat of two everyone knows who writes, so names and pictures are left out. */
+  direct: boolean;
   message: ChatMessage;
   turns: Turn[];
   showTail: boolean;
@@ -27,10 +29,10 @@ interface MessageProps {
   onUnfold: () => void;
 }
 
-export function Message({ message, turns, showTail, onReply, sending, onRetryTurn, onOpen, betweenAgents, unfolded, onUnfold }: MessageProps) {
+export function Message({ direct, message, turns, showTail, onReply, sending, onRetryTurn, onOpen, betweenAgents, unfolded, onUnfold }: MessageProps) {
   const { outgoing, sender } = message;
   const status = messageStatus(message, turns);
-  const device = isDevice(sender) ? DEVICES[sender] : undefined;
+  const agent = isAgent(sender) ? AGENTS[sender] : undefined;
   // A finished answer goes to everyone. Only what one agent writes to the other names its reader.
   const peer = !outgoing && message.channel !== "settlement" && message.deliverTo.length === 1 ? message.deliverTo : [];
   const waiting = turns.filter((turn) => turn.state === "queued").map((turn) => turn.device);
@@ -42,13 +44,14 @@ export function Message({ message, turns, showTail, onReply, sending, onRetryTur
   return (
     <ChatBubble
       variant={outgoing ? "outgoing" : "incoming"}
-      sender={<>{device?.name ?? sender}<Recipients ids={peer} waiting={waiting} />{onReply && <MessageCircleQuestion size={16} aria-hidden="true" className="text-wa-yellow-400" />}</>}
-      senderColor={device?.color ?? "text-wa-emerald-500"}
-      avatar={isDevice(sender) && <Avatar device={sender} className="size-7" />}
+      direct={direct}
+      sender={!direct && <>{agent?.name ?? sender}<Recipients ids={peer} waiting={waiting} />{onReply && <MessageCircleQuestion size={16} aria-hidden="true" className="text-wa-yellow-400" />}</>}
+      senderColor={agent?.color ?? "text-wa-emerald-500"}
+      avatar={isAgent(sender) && <Avatar agent={sender} className="size-7" />}
       timestamp={formatMessageTime(message.timestamp)}
       // Ticks are for the person's own messages; between agents only trouble is worth a sign.
       status={outgoing || status === "sending" || status === "failed" ? status : undefined}
-      meta={outgoing && <Recipients ids={message.deliverTo} waiting={waiting} />}
+      meta={outgoing && !direct && <Recipients ids={message.deliverTo} waiting={waiting} />}
       showTail={showTail}
       className={(onReply && message.choices.length > 0) || files.length > 0 ? "min-w-[256px]" : undefined}
       actions={onReply && message.choices.length > 0 && (
@@ -73,7 +76,7 @@ function Reaction({ message: { sender, text } }: { message: ChatMessage }) {
   return (
     <span role="img" aria-label={label} title={label} className="flex h-[18px] items-center gap-[3px] px-[5px] text-[12px] leading-none">
       {text.trim()}
-      {isDevice(sender) && <Avatar device={sender} className="size-[14px]" />}
+      {isDevice(sender) && <Avatar agent={sender} className="size-[14px]" />}
     </span>
   );
 }

@@ -1,7 +1,7 @@
-import { Brain, Cpu, FilePen, FileText, Globe, Laptop, MessageCircleQuestion, Monitor, Search, Send, SquareTerminal, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
+import { Brain, Cpu, FilePen, FileText, FoldVertical, Globe, Laptop, MessageCircleQuestion, Monitor, RotateCw, Search, Send, SquareTerminal, TriangleAlert, Wrench, type LucideIcon } from "lucide-react";
 import type { MessageStatus } from "@/components/ui/whatsapp/message-status";
 import { formatElapsed } from "./format";
-import type { ChatMessage, Device, ModelInfo, Presence, Turn, TurnState } from "./types";
+import type { Agent, ChatMessage, Device, ModelInfo, Presence, Turn, TurnState } from "./types";
 
 export const DEVICES: Record<Device, { name: string; icon: LucideIcon; color: string }> = {
   desktop: { name: "Desktop", icon: Monitor, color: "text-wa-purple-300" },
@@ -9,6 +9,12 @@ export const DEVICES: Record<Device, { name: string; icon: LucideIcon; color: st
 };
 export const DEVICE_IDS: readonly Device[] = ["desktop", "laptop"];
 export const isDevice = (id: string): id is Device => id in DEVICES;
+
+export const AGENTS: Record<Agent, { name: string; color: string }> = {
+  ...DEVICES,
+  claude: { name: "Claude", color: "text-wa-orange-300" },
+};
+export const isAgent = (id: string): id is Agent => id in AGENTS;
 
 const RUNNING: ReadonlySet<TurnState> = new Set(["delivered", "preparing", "working"]);
 const FAILED: ReadonlySet<TurnState> = new Set(["failed", "interrupted", "expired"]);
@@ -24,13 +30,19 @@ export const hasOpenTurn = (turns: Turn[], device: Device): boolean =>
 
 /** The tool a turn sits in while the agent waits for the person's answer. */
 const ASK = "ask_user_question";
+/** The agent has what it runs on restarted. Until that is back it says nothing, and goes on by itself. */
+const RESTART = "restart_service";
+/** Not a tool: the harness sums up a session that has become long. With a slow model that takes minutes without a word. */
+const SUMMING_UP = "compaction";
+/** So often a model may leave a request unanswered before that is worth a word. It is, for example, away for half a minute when it is started again. */
+const UNANSWERED = 4;
 
-/** The desktop agent's question that is still open. One without choices looks like any message, so there the waiting agent gives it away. */
-export function openQuestion(messages: ChatMessage[], turns: Turn[]): ChatMessage | undefined {
+/** The question of the desktop agent or of Claude that is still open. One without choices looks like any message, so there the waiting agent gives it away. */
+export function openQuestion(messages: ChatMessage[], turns: Turn[], asker: Agent): ChatMessage | undefined {
   const waiting = runningTurn(turns, "desktop")?.tool === ASK;
   return messages
-    .slice(messages.findLastIndex((message) => message.outgoing && message.deliverTo.includes("desktop")) + 1)
-    .findLast((message) => message.sender === "desktop" && (message.choices.length > 0 || (waiting && message.deliverTo.includes("human"))));
+    .slice(messages.findLastIndex((message) => message.outgoing && message.deliverTo.includes(asker)) + 1)
+    .findLast((message) => message.sender === asker && (message.choices.length > 0 || (waiting && message.deliverTo.includes("human"))));
 }
 
 /** What one agent writes for the other: a task, or the report on it. */
@@ -67,9 +79,12 @@ const QUIET_MS = 150_000;
 
 /** What a running turn is busy with. `held` means nothing moves until the person looks. */
 export function activity(turn: Turn, now: number): { icon: LucideIcon; label: string; held: boolean } {
+  if (turn.tool === RESTART) return { icon: RotateCw, label: "Restarting", held: false };
   if (turn.state !== "working") return { icon: Cpu, label: turn.detail.startsWith("Getting the model") ? "Loading its model" : "About to start", held: false };
   if (turn.tool === ASK) return { icon: MessageCircleQuestion, label: "Waiting for your answer", held: true };
+  if (turn.tool === SUMMING_UP) return { icon: FoldVertical, label: "Summing up a long chat", held: false };
   if (turn.tool) return { icon: TOOLS.find(([pattern]) => pattern.test(turn.tool))?.[1] ?? Wrench, label: `Running ${turn.tool}`, held: false };
+  if (turn.unanswered >= UNANSWERED) return { icon: TriangleAlert, label: "Its model does not answer", held: true };
   if (turn.lastActivityAt && now - Date.parse(turn.lastActivityAt) > QUIET_MS) return { icon: TriangleAlert, label: `Silent for ${formatElapsed(turn.lastActivityAt, now)}`, held: true };
   return { icon: Brain, label: "Thinking", held: false };
 }

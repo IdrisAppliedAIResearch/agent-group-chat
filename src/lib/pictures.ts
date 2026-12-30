@@ -147,12 +147,12 @@ function storedColors(): Record<string, number> {
 
 /**
  * Give every chat a color for good. Its id picks one, the same on every device; if another chat has it, the next free one is taken.
- * The choice is remembered in this browser, so it stays when that other chat is deleted.
+ * The choice is remembered in this browser, so it stays when that other chat is deleted. Claude has its own picture and takes none.
  */
 export function withColors(chats: Conversation[]): Conversation[] {
   const stored = storedColors();
   const colors = new Map(chats.flatMap(({ id }) => (COLORS[stored[id] ?? -1] ? [[id, stored[id]!] as const] : [])));
-  const added = chats.filter(({ id }) => !colors.has(id)).sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  const added = chats.filter(({ id, withClaude }) => !withClaude && !colors.has(id)).sort((left, right) => left.createdAt.localeCompare(right.createdAt));
   for (const { id } of added) {
     const used = [...colors.values()];
     const uses = (color: number): number => used.filter((other) => other === color).length;
@@ -166,5 +166,5 @@ export function withColors(chats: Conversation[]): Conversation[] {
       // Without browser storage the same list still gives the same colors.
     }
   }
-  return chats.map((chat) => ({ ...chat, color: colors.get(chat.id)! }));
+  return chats.map((chat) => ({ ...chat, color: colors.get(chat.id) ?? 0 }));
 }

@@ -4,7 +4,7 @@ What the app asks of its server, the [conversation bridge](https://github.com/Id
 
 | Request | Purpose |
 | --- | --- |
-| `GET /api/state?conversation=&since=&wait=` | Chats, messages, turns and device status. Held open until something changes. |
+| `GET /api/state?conversation=&since=&wait=` | Chats, messages, turns and device status, and in `presence.claude` whether Claude is there. Held open until something changes. |
 | `POST /api/conversations` `{title}`, `DELETE /api/conversations/{id}` | Create or delete a chat |
 | `POST /api/conversations/{id}/messages` `{id, kind, text, mime, name, data_base64}` | Send. The kind is `text`, `image`, `audio`, or `file` with a `name`. The device selector adds the `@` tag. A message that comes again with the same `id` counts once. |
 | `GET /api/files/{message}/{n}` | One of a message's `attachments` `{name, size, type, url}`, pictures also with `{width, height}`; `?download=1` saves it. |

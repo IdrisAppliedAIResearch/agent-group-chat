@@ -49,9 +49,9 @@ export function formatClock(from: string, until: number): string {
   return start ? formatSeconds((until - start.getTime()) / 1000) : "";
 }
 
-/** One line of a message for the chat list, without its device tag and Markdown marks. A picture is named. */
+/** One line of a message for the chat list, without Markdown marks. A picture is named. */
 export function formatPreview(text: string): string {
-  return withoutTag(text).replace(/!\[([^\]]*)\]\((?:<[^>]*>|[^)\s]*)[^)]*\)/g, "$1").replace(/\*\*|`+|\\(?=\$)|^\s*(?:#+|[-*>])\s+/gm, "").replace(/\s+/g, " ").trim();
+  return text.replace(/!\[([^\]]*)\]\((?:<[^>]*>|[^)\s]*)[^)]*\)/g, "$1").replace(/\*\*|`+|\\(?=\$)|^\s*(?:#+|[-*>])\s+/gm, "").replace(/\s+/g, " ").trim();
 }
 
 /** The bridge reads a tag at the start of a message as its address and removes it. */

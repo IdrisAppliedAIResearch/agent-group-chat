@@ -6,7 +6,7 @@ The look is WhatsApp's dark theme and is meant to stay that way. Its colors and 
 | --- | --- |
 | Pictures of the agents | `Avatar.tsx`: beside the last bubble of a run, before each device's status under the chat name, and in the device details. |
 | Pictures of the chats | In the list and the header. The title decides the drawing, the chat the color. |
-| Files | Cards in the bubble, like documents. A tap opens the file in the app, on a phone over the whole screen. The person sends them with the paperclip, several as one message each. Photos and recordings chosen there go as such. |
+| Files | Cards in the bubble, like documents. A tap opens the file in the app, on a phone over the whole screen. A calendar entry or a contact has one button there, which hands it over to the phone. The person sends them with the paperclip, several as one message each. Photos and recordings chosen there go as such. |
 | Picture from an agent | Like a photo the person sends, in the place where the text names it (`![…](path)`), otherwise below the text. From four on they form an album. A tap opens the picture. |
 | Formula | LaTeX between `$…$`, `$$…$$`, `\(…\)` or `\[…\]`, drawn as mathematics. A wide one scrolls in the bubble. Prices stay text. |
 | Voice message | The player, and under it in small type what was said, as soon as the bridge has written it down (`heard`). |
@@ -18,6 +18,7 @@ The look is WhatsApp's dark theme and is meant to stay that way. Its colors and 
 | Permission request | An incoming bubble from the agent that asks, with the whole command and two reply buttons. Characters that nobody can see are shown by their number, with a warning. A long command scrolls inside the bubble, so the buttons never leave the screen. If the question carries `owner`, an Allow takes the owner's proof along: `window.ownerLock`, which [owner-lock](https://github.com/IdrisAppliedAIResearch/owner-lock) provides in front of the page, asks for Face ID or the password. If both ask, there are two. An amber button leads there when they are out of view. If an answer does not get through, the bubble says why. |
 | Question from the desktop | A normal message with its choices as reply buttons, until it is answered. |
 | Recipients | The two device icons in the message field. At least one is always on; typing `@laptop` or `@desktop` also works. |
+| Chat with Claude | A chat of two, which the bridge marks `with: "claude"`: a speech bubble with a face as its picture, "online", "typing…" or "away" under the name, no names or pictures at the bubbles, nobody to choose in the message field. Blue ticks mean Claude has read it. While Claude is away, a system message says that what was written waits. |
 | Link to a chat | `/group/?chat=<id>` opens it, for example from a notification. An open chat is an entry in the browser's history, so going back leads to the list. |
 | Limits and pauses | A system message in the middle of the chat. |
 

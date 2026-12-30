@@ -69,6 +69,7 @@ export function normalizeConversation(raw: UnknownRecord, index: number): Conver
     color: 0,
     working: Array.isArray(raw.working) ? raw.working.map((item) => stringValue(item)).filter(Boolean) : [],
     needsYou: raw.needs_you === true,
+    withClaude: raw.with === "claude",
   };
 }
 
@@ -93,6 +94,7 @@ export function normalizeTurn(raw: UnknownRecord): Turn[] {
     steps: numberValue(progress.steps),
     tool: stringValue(progress.tool),
     lastActivityAt: stringValue(progress.last_activity_at),
+    unanswered: numberValue(asRecord(progress.retrying)?.tries),
   }];
 }
 
@@ -110,6 +112,7 @@ function normalizeModel(value: unknown): ModelInfo {
 export function normalizePresence(value: unknown): Presence | null {
   const desktop = asRecord(asRecord(value)?.desktop);
   const laptop = asRecord(asRecord(value)?.laptop);
+  const claude = asRecord(asRecord(value)?.claude);
   if (!desktop || !laptop) return null;
   return {
     desktop: { model: normalizeModel(desktop.model), working: desktop.working === true },
@@ -119,6 +122,7 @@ export function normalizePresence(value: unknown): Presence | null {
       model: normalizeModel(laptop.model),
       working: laptop.working === true,
     },
+    claude: claude && { state: claude.state === "online" ? "online" : "away" },
   };
 }
 
@@ -159,7 +163,7 @@ function normalizeFile(raw: UnknownRecord): FileInfo[] {
   const [path, type, url] = [stringValue(raw.name), stringValue(raw.type), stringValue(raw.url)];
   if (!path) return [];
   const cut = path.lastIndexOf("/");
-  return [{ name: path.slice(cut + 1), folder: path.slice(0, Math.max(0, cut)), size: numberValue(raw.size), type: (FILE_TYPES.includes(type) ? type : "other") as FileInfo["type"], width: numberValue(raw.width), height: numberValue(raw.height), url: url && apiUrl(url) }];
+  return [{ name: path.slice(cut + 1), folder: path.slice(0, Math.max(0, cut)), size: numberValue(raw.size), type: (FILE_TYPES.includes(type) ? type : "other") as FileInfo["type"], ...((raw.opens === "calendar" || raw.opens === "contact") && { opens: raw.opens }), width: numberValue(raw.width), height: numberValue(raw.height), url: url && apiUrl(url) }];
 }
 
 export function normalizeMessage(raw: UnknownRecord, index: number): ChatMessage {

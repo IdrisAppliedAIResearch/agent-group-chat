@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { MessageCircle, MessageCircleQuestion, Plus, RefreshCw, Search } from "lucide-react";
 import { ChatListItem } from "@/components/ui/whatsapp/chat-list-item";
 import { DEVICE_IDS, DEVICES } from "../lib/devices";
-import { formatConversationTime, formatPreview } from "../lib/format";
+import { formatConversationTime, formatPreview, withoutTag } from "../lib/format";
 import type { Conversation } from "../lib/types";
 import { ChatPicture } from "./ChatPicture";
 
@@ -87,8 +87,9 @@ export function ConversationSidebar({ conversations, selectedId, onSelect, onNew
 }
 
 /** What waits for the person comes first, then who is at work, then the last message. */
-function Preview({ conversation: { working, needsYou, lastMessage } }: { conversation: Conversation }) {
+function Preview({ conversation: { working, needsYou, lastMessage, withClaude } }: { conversation: Conversation }) {
   if (needsYou) return <span className="flex items-center gap-1 text-wa-yellow-400"><MessageCircleQuestion size={15} aria-hidden="true" />Needs you</span>;
+  if (withClaude && working.includes("claude")) return <span className="text-wa-emerald-400">typing…</span>;
   const devices = DEVICE_IDS.filter((id) => working.includes(id));
   if (devices.length > 0) {
     return (
@@ -98,5 +99,5 @@ function Preview({ conversation: { working, needsYou, lastMessage } }: { convers
       </span>
     );
   }
-  return <span className="truncate">{formatPreview(lastMessage) || "No messages yet"}</span>;
+  return <span className="truncate">{formatPreview(withClaude ? lastMessage : withoutTag(lastMessage)) || "No messages yet"}</span>;
 }

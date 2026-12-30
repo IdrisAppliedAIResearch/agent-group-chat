@@ -273,6 +273,9 @@ export default function App() {
   /** The last message that did not go through. The bridge may have got it all the same, and recognizes it when it comes again. */
   const unsent = useRef<{ id: string; conversationId: string; payload: MessagePayload }>(undefined);
 
+  const selectedConversation = conversations.find((conversation) => conversation.id === selectedId) ?? null;
+  const withClaude = selectedConversation?.withClaude === true;
+
   const sendMessage = useCallback(async (payload: MessagePayload) => {
     const conversationId = selectedId;
     if (!conversationId) throw new Error("Select a conversation before sending.");
@@ -288,14 +291,14 @@ export default function App() {
     const optimistic: ChatMessage = {
       id,
       kind: payload.kind === "file" ? "text" : payload.kind,
-      text: withoutTag(payload.text),
+      text: withClaude ? payload.text : withoutTag(payload.text),
       dataUrl,
       heard: "",
       outgoing: true,
       sender: "human",
       timestamp: new Date().toISOString(),
       status: "sending",
-      deliverTo: addressee ? [addressee] : ["desktop", "laptop"],
+      deliverTo: withClaude ? ["claude"] : addressee ? [addressee] : ["desktop", "laptop"],
       attachments: payload.name && dataUrl ? [documentInfo(payload.name, Math.floor(payload.data_base64.length * 0.75), dataUrl)] : [],
       files: [],
       choices: [],
@@ -327,9 +330,8 @@ export default function App() {
     } finally {
       setSending(false);
     }
-  }, [selectedId, sending, token, refresh, handleUnauthorized]);
+  }, [selectedId, withClaude, sending, token, refresh, handleUnauthorized]);
 
-  const selectedConversation = conversations.find((conversation) => conversation.id === selectedId) ?? null;
   /** A linked chat is not known until the list is there. If the list cannot be loaded, it says why. */
   const showsChat = selectedId !== null && (selectedConversation !== null || conversationsLoading);
   const messages = selectedId ? withReactions(sortMessages(messageCache[selectedId] ?? [])) : [];
@@ -394,7 +396,7 @@ export default function App() {
             sending={sending}
             onBack={() => select(null)}
             onSend={sendMessage}
-            onReply={(text: string) => void sendMessage({ kind: "text", text: `@desktop ${text}`, mime: "text/plain", data_base64: "" }).catch((cause: unknown) => setActionError(errorMessage(cause)))}
+            onReply={(text: string) => void sendMessage({ kind: "text", text: withClaude ? text : `@desktop ${text}`, mime: "text/plain", data_base64: "" }).catch((cause: unknown) => setActionError(errorMessage(cause)))}
             onRetry={refresh}
             onRetryTurn={(turn: Turn) => void act(`/api/conversations/${encodeURIComponent(selectedConversation.id)}/retry`, { message_id: turn.messageId, device: turn.device })}
             onStop={(device: Device) => act(`/api/conversations/${encodeURIComponent(selectedConversation.id)}/interrupt`, { device })}

@@ -4,13 +4,15 @@ import type { Presence } from "../lib/types";
 import { PANEL, usePopover } from "./usePopover";
 
 interface ChatMenuProps {
+  /** The laptop takes part in this chat, so it can be woken and freed here. */
+  devices: boolean;
   presence: Presence | null;
   onWake: () => void;
   onRelease: () => void;
   onDelete: () => void;
 }
 
-export function ChatMenu({ presence, onWake, onRelease, onDelete }: ChatMenuProps) {
+export function ChatMenu({ devices, presence, onWake, onRelease, onDelete }: ChatMenuProps) {
   const { open, setOpen, root } = usePopover();
   const [confirming, setConfirming] = useState(false);
   useEffect(() => { if (!open) setConfirming(false); }, [open]);
@@ -24,8 +26,8 @@ export function ChatMenu({ presence, onWake, onRelease, onDelete }: ChatMenuProp
       <button type="button" onClick={() => setOpen((value) => !value)} aria-label="Chat options" title="Chat options" aria-haspopup="menu" aria-expanded={open} className="flex size-11 items-center justify-center rounded-full text-wa-icon-default transition-colors hover:bg-wa-hover"><EllipsisVertical size={20} /></button>
       {open && (
         <div role="menu" className={`${PANEL} right-[10px] w-52 py-1`}>
-          {!awake && <Item icon={Power} hint="Wakes it and loads its model" onClick={run(onWake)}>Wake laptop</Item>}
-          {laptop?.state === "online" && <Item icon={Moon} hint="Stops its work and unloads its model" onClick={run(onRelease)}>Free laptop</Item>}
+          {devices && !awake && <Item icon={Power} hint="Wakes it and loads its model" onClick={run(onWake)}>Wake laptop</Item>}
+          {devices && laptop?.state === "online" && <Item icon={Moon} hint="Stops its work and unloads its model" onClick={run(onRelease)}>Free laptop</Item>}
           {confirming ? (
             <div className="-mb-1 grid grid-cols-2 divide-x divide-wa-border border-t border-wa-border text-sm font-medium">
               <button type="button" role="menuitem" onClick={() => setConfirming(false)} className="h-11 hover:bg-wa-hover">Keep</button>

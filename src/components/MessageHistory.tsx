@@ -1,15 +1,17 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, ChevronDown, MessageCircle, MessageCircleQuestion, PauseCircle, RefreshCw, ShieldAlert } from "lucide-react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { AlertCircle, ChevronDown, Clock, MessageCircle, MessageCircleQuestion, PauseCircle, RefreshCw, ShieldAlert } from "lucide-react";
 import { DEVICE_IDS, isBetweenAgents, openQuestion, runningTurn, worksOnItsOwn, type Situation } from "../lib/devices";
 import type { Approval, ChatMessage, FileInfo, Turn } from "../lib/types";
 import { ApprovalBubble, type OnAnswer } from "./ApprovalBubble";
 import type { OpenFiles } from "./FileCard";
 import { FileList, FileViewer } from "./FileViewer";
-import { LiveBubble } from "./LiveBubble";
+import { LiveBubble, TypingBubble } from "./LiveBubble";
 import { Message } from "./Message";
 import type { OnStop } from "./StopButton";
 
 interface MessageHistoryProps {
+  /** Only the person and Claude write here. */
+  withClaude: boolean;
   messages: ChatMessage[];
   situation: Situation;
   approvals: Approval[];
@@ -24,7 +26,7 @@ interface MessageHistoryProps {
   onRetry: () => void;
 }
 
-export function MessageHistory({ messages, situation, approvals, notice, onAnswer, onReply, sending, onStop, onRetryTurn, loading, error, onRetry }: MessageHistoryProps) {
+export function MessageHistory({ withClaude, messages, situation, approvals, notice, onAnswer, onReply, sending, onStop, onRetryTurn, loading, error, onRetry }: MessageHistoryProps) {
   const { turns } = situation;
   const area = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -91,7 +93,7 @@ export function MessageHistory({ messages, situation, approvals, notice, onAnswe
   /** The oldest permission request of each agent. What else it asks comes after that. */
   const requests = approvals.filter(({ device }, place) => asking.indexOf(device) === place);
   const requested = requests.map(({ id }) => id).join();
-  const question = asking.includes("desktop") ? undefined : openQuestion(messages, turns);
+  const question = asking.includes("desktop") ? undefined : openQuestion(messages, turns, withClaude ? "claude" : "desktop");
   useLayoutEffect(() => {
     if (last?.outgoing) following.current = true;
     pin();
@@ -110,8 +112,11 @@ export function MessageHistory({ messages, situation, approvals, notice, onAnswe
 
   // While an agent waits for the person, its request stands in for its live bubble.
   const live = DEVICE_IDS.filter((device) => !asking.includes(device) && !(device === "desktop" && question) && (runningTurn(turns, device) || worksOnItsOwn(device, situation)));
+  const typing = withClaude && situation.working.includes("claude");
+  /** Claude is away, and something written since then has not been read. While it works it does not listen, but it is there. */
+  const unread = withClaude && !typing && situation.presence?.claude?.state === "away" && messages.some(({ outgoing, status }) => outgoing && status === "delivered");
   const target = unseen === "newest" ? "Go to the newest message" : requests.length > 0 ? "Go to the permission request" : "Go to the question";
-  const senders = [...messages.map((message) => message.sender), ...live, ...requests.map(({ device }) => device)];
+  const senders = [...messages.map((message) => message.sender), ...live, ...(typing ? ["claude"] : []), ...requests.map(({ device }) => device)];
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -135,20 +140,18 @@ export function MessageHistory({ messages, situation, approvals, notice, onAnswe
               )}
               {messages.map((message, index) => (
                 <div key={message.id} ref={(element) => { if (message === question && requests.length === 0) request.current = element; if (message === last) newest.current = element; }}>
-                  <Message message={message} turns={turns.filter((turn) => turn.messageId === message.id)} showTail={senders[index + 1] !== message.sender} onReply={message === question ? onReply : undefined} sending={sending} onRetryTurn={onRetryTurn} onOpen={open} betweenAgents={isBetweenAgents(message, messages, turns)} unfolded={unfolded.has(message.id)} onUnfold={() => unfold(message.id)} />
+                  <Message direct={withClaude} message={message} turns={turns.filter((turn) => turn.messageId === message.id)} showTail={senders[index + 1] !== message.sender} onReply={message === question ? onReply : undefined} sending={sending} onRetryTurn={onRetryTurn} onOpen={open} betweenAgents={isBetweenAgents(message, messages, turns)} unfolded={unfolded.has(message.id)} onUnfold={() => unfold(message.id)} />
                 </div>
               ))}
               {live.map((device) => <LiveBubble key={device} device={device} turn={runningTurn(turns, device)} onStop={onStop} />)}
+              {typing && <TypingBubble />}
               {requests.length > 0 && (
                 <div ref={request}>
                   {requests.map((approval) => <ApprovalBubble key={approval.id} approval={approval} waiting={asking.filter((device) => device === approval.device).length} isMoving={isMoving} onAnswer={onAnswer} />)}
                 </div>
               )}
-              {notice && (
-                <p role="status" className="mx-auto mb-[6px] mt-1 flex max-w-[90%] items-start gap-2 rounded-lg bg-wa-bubble-system px-3 py-2 text-[12.5px] leading-[17px] text-wa-text-primary shadow-sm @2xl:max-w-md">
-                  <PauseCircle size={16} aria-hidden="true" className="shrink-0 text-wa-yellow-400" />{notice}
-                </p>
-              )}
+              {notice && <SystemMessage><PauseCircle size={16} aria-hidden="true" className="shrink-0 text-wa-yellow-400" />{notice}</SystemMessage>}
+              {unread && <SystemMessage><Clock size={16} aria-hidden="true" className="shrink-0 text-wa-icon-default" />Claude is away and will read this when back.</SystemMessage>}
             </>
           )}
         </div>
@@ -164,4 +167,8 @@ export function MessageHistory({ messages, situation, approvals, notice, onAnswe
       {file && <FileViewer file={file} nested={list !== null} onClose={() => setFile(null)} />}
     </div>
   );
+}
+
+function SystemMessage({ children }: { children: ReactNode }) {
+  return <p role="status" className="mx-auto mb-[6px] mt-1 flex max-w-[90%] items-start gap-2 rounded-lg bg-wa-bubble-system px-3 py-2 text-[12.5px] leading-[17px] text-wa-text-primary shadow-sm @2xl:max-w-md">{children}</p>;
 }
